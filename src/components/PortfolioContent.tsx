@@ -282,20 +282,6 @@ export default function PortfolioContent({
               <article>
                 <h3>
                   <a
-                    href="https://moodboring.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Moodboring ↗︎
-                  </a>
-                </h3>
-                <p>
-                  An online photo editor for making eclectic social mood boards.
-                </p>
-              </article>
-              <article>
-                <h3>
-                  <a
                     href="https://github.com/angushtlam/cookiedip"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -306,6 +292,35 @@ export default function PortfolioContent({
                 <p>
                   Open source cookie identification inspired by tools used by
                   privacy regulators.
+                </p>
+              </article>
+              <article>
+                <h3>
+                  <a
+                    href="https://editor.moodboring.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Moodboring Editor ↗︎
+                  </a>
+                </h3>
+                <p>
+                  An online photo editor for making eclectic social mood boards.
+                </p>
+              </article>
+              <article>
+                <h3>
+                  <a
+                    href="https://moobeam.moodboring.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Moobeam ↗︎
+                  </a>
+                </h3>
+                <p>
+                  A fan-created multiplayer online board game about abducting
+                  cows, based on Very Special Games's Abducktion.
                 </p>
               </article>
               <article>

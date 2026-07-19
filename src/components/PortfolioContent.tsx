@@ -322,7 +322,9 @@ export default function PortfolioContent({
             className="contact"
             id={exposeSectionIds ? "contact" : undefined}
           >
-            <p className="eyebrow">Let's build something beyond expectations</p>
+            <p className="eyebrow">
+              Let's build something that surpasses expectations
+            </p>
             <h2>
               Reach out to collaborate on ambitious software and creative
               technology projects.

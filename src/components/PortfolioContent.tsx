@@ -297,20 +297,6 @@ export default function PortfolioContent({
               <article>
                 <h3>
                   <a
-                    href="https://editor.moodboring.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Moodboring Editor ↗︎
-                  </a>
-                </h3>
-                <p>
-                  An online photo editor for making eclectic social mood boards.
-                </p>
-              </article>
-              <article>
-                <h3>
-                  <a
                     href="https://moobeam.moodboring.com"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -319,8 +305,8 @@ export default function PortfolioContent({
                   </a>
                 </h3>
                 <p>
-                  A fan-created multiplayer online board game about abducting
-                  cows, based on Very Special Games's Abducktion.
+                  Multiplayer online board game about abducting cows, based on
+                  Very Special Games's Abducktion.
                 </p>
               </article>
               <article>

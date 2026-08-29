@@ -55,11 +55,11 @@ import "../styles/crt.css";
       portfolioBounds.bottom > scrollBounds.top &&
       portfolioBounds.top < scrollBounds.bottom;
 
-    portfolioContent.classList.toggle("crt", isPortfolioVisible);
+    portfolioContent.classList.toggle("crt-scroll", isPortfolioVisible);
     clearTimeout(scrollEndTimeout);
     scrollEndTimeout = setTimeout(() => {
-      portfolioContent.classList.remove("crt");
-    }, 150);
+      portfolioContent.classList.remove("crt-scroll");
+    }, 500);
   });
 </script>
 
@@ -68,18 +68,18 @@ import "../styles/crt.css";
     position: relative;
   }
 
-  .portfolio-content.crt::before {
+  .portfolio-content.crt-scroll::before {
     opacity: 0.01;
   }
 
-  .portfolio-content.crt {
+  .portfolio-content.crt-scroll {
     text-shadow:
       -1px 0 rgba(255, 0, 0, 0.22),
       1px 0 rgba(0, 120, 255, 0.22);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .portfolio-content.crt::after {
+    .portfolio-content.crt-scroll::after {
       animation: none;
     }
   }

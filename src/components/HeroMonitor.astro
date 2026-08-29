@@ -52,6 +52,10 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
   import html2canvas from "html2canvas";
   import * as THREE from "three";
   import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+  import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+  import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+  import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+  import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 
   const canvas = document.getElementById("hero-canvas") as HTMLCanvasElement;
   const container = document.getElementById("hero-monitor") as HTMLDivElement;
@@ -71,6 +75,7 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
   const animationDisabled =
     localStorage.getItem("disableHeroMonitorAnimation") === "true";
   const portraitQuery = window.matchMedia("(orientation: portrait)");
+  const mobileQuery = window.matchMedia("(max-width: 600px)");
   const shouldRenderMonitor = !animationDisabled;
 
   animationToggle.ariaPressed = String(animationDisabled);
@@ -121,6 +126,101 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.7;
+
+    // Post-process the complete hero frame so the retro treatment affects the
+    // monitor body, its screen, and the animated background consistently.
+    const oldSchoolPass = new ShaderPass({
+      name: "OldSchoolScreenShader",
+      uniforms: {
+        tDiffuse: { value: null },
+        // Physical render-target dimensions keep pixel effects stable at any DPR.
+        resolution: {
+          value: renderer.getDrawingBufferSize(new THREE.Vector2()),
+        },
+        // Number of output pixels occupied by each Bayer dither cell.
+        ditherSize: { value: 2 },
+        // Available levels per RGB channel; lower values reduce the palette.
+        colorDepth: { value: 16 },
+        // Horizontal blur radius measured in output pixels.
+        blur: { value: 1.25 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform vec2 resolution;
+        uniform float ditherSize;
+        uniform float colorDepth;
+        uniform float blur;
+        varying vec2 vUv;
+
+        // This 4x4 Bayer threshold map creates the ordered dither pattern.
+        float bayer4(vec2 position) {
+          vec2 cell = mod(floor(position), 4.0);
+
+          if (cell.y < 1.0) {
+            if (cell.x < 1.0) return 0.0;
+            if (cell.x < 2.0) return 8.0;
+            if (cell.x < 3.0) return 2.0;
+            return 10.0;
+          }
+          if (cell.y < 2.0) {
+            if (cell.x < 1.0) return 12.0;
+            if (cell.x < 2.0) return 4.0;
+            if (cell.x < 3.0) return 14.0;
+            return 6.0;
+          }
+          if (cell.y < 3.0) {
+            if (cell.x < 1.0) return 3.0;
+            if (cell.x < 2.0) return 11.0;
+            if (cell.x < 3.0) return 1.0;
+            return 9.0;
+          }
+
+          if (cell.x < 1.0) return 15.0;
+          if (cell.x < 2.0) return 7.0;
+          if (cell.x < 3.0) return 13.0;
+          return 5.0;
+        }
+
+        void main() {
+          // Five weighted horizontal samples simulate old display softness.
+          vec2 blurStep = vec2(blur / resolution.x, 0.0);
+          vec4 center = texture2D(tDiffuse, vUv);
+          vec3 color = center.rgb * 0.4;
+          color += texture2D(tDiffuse, vUv - blurStep).rgb * 0.24;
+          color += texture2D(tDiffuse, vUv + blurStep).rgb * 0.24;
+          color += texture2D(tDiffuse, vUv - 2.0 * blurStep).rgb * 0.06;
+          color += texture2D(tDiffuse, vUv + 2.0 * blurStep).rgb * 0.06;
+
+          // Quantize the blurred color, using the Bayer value to distribute
+          // rounding error instead of producing smooth modern gradients.
+          float levels = max(colorDepth - 1.0, 1.0);
+          float threshold = (
+            bayer4(vUv * resolution / max(ditherSize, 1.0)) + 0.5
+          ) / 16.0;
+          color = floor(clamp(color, 0.0, 1.0) * levels + threshold) / levels;
+
+          gl_FragColor = vec4(clamp(color, 0.0, 1.0), center.a);
+        }
+      `,
+    });
+    oldSchoolPass.material.toneMapped = false;
+    oldSchoolPass.material.depthTest = false;
+    oldSchoolPass.material.depthWrite = false;
+
+    const outputPass = new OutputPass();
+    const composer = new EffectComposer(renderer);
+    // Render and tone-map first, then apply the old-school effect in display space.
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(outputPass);
+    composer.addPass(oldSchoolPass);
 
     // A large unlit plane provides the animated backdrop behind the monitor.
     const backgroundMaterial = new THREE.ShaderMaterial({
@@ -208,6 +308,22 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
       });
     }
 
+    function configureScreenTexture(
+      texture: THREE.CanvasTexture,
+      rotation: number
+    ) {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.flipY = false;
+      texture.rotation = rotation;
+      texture.center.set(0.5, 0.5);
+      // Nearest sampling keeps captured DOM pixels and their borders crisp.
+      texture.minFilter = THREE.NearestFilter;
+      texture.magFilter = THREE.NearestFilter;
+      // Mipmaps would smooth the screen texture as the camera pulls away.
+      texture.generateMipmaps = false;
+      texture.updateMatrix();
+    }
+
     function refreshScreenTextures() {
       if (!screenTexture) return;
 
@@ -227,7 +343,7 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
         }
         screenTexture.image = screenCanvas;
         screenTexture.needsUpdate = true;
-        renderer.render(scene, camera);
+        composer.render();
       }, 500);
     }
 
@@ -237,10 +353,14 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
 
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      const pixelRatio = Math.min(window.devicePixelRatio, 2);
+      renderer.setPixelRatio(pixelRatio);
       renderer.setSize(width, height);
+      composer.setPixelRatio(pixelRatio);
+      composer.setSize(width, height);
+      renderer.getDrawingBufferSize(oldSchoolPass.uniforms.resolution.value);
       updateCameraFromScroll();
-      renderer.render(scene, camera);
+      composer.render();
       refreshScreenTextures();
     }
 
@@ -249,6 +369,8 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
       loader.loadAsync(modelUrl),
       loader.loadAsync(screenModelUrl),
     ]).then(async ([gltf, screenGltf]) => {
+      if (isHeroRemoved) return;
+
       const loaded = gltf.scene;
 
       // Scale to a predictable unit size
@@ -281,22 +403,17 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
         captureContent(introContent),
         captureContent(screenContent),
       ]);
+      if (isHeroRemoved) return;
 
       const textureRotation = portraitQuery.matches ? -Math.PI / 2 : 0;
 
       introTexture = new THREE.CanvasTexture(introCanvas);
-      introTexture.colorSpace = THREE.SRGBColorSpace;
-      introTexture.flipY = false;
-      introTexture.rotation = textureRotation;
-      introTexture.center.set(0.5, 0.5);
+      configureScreenTexture(introTexture, textureRotation);
 
       screenTexture = new THREE.CanvasTexture(screenCanvas);
-      screenTexture.colorSpace = THREE.SRGBColorSpace;
-      screenTexture.flipY = false;
-      screenTexture.rotation = textureRotation;
-      screenTexture.center.set(0.5, 0.5);
+      configureScreenTexture(screenTexture, textureRotation);
 
-      // Keep the screen fully bright and independent from scene lights and tone mapping.
+      // Keep the screen fully bright and independent from scene lights.
       screenMaterial = new THREE.MeshBasicMaterial({
         color: 0xffffff,
         map: introTexture,
@@ -316,7 +433,7 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
       pivot.updateMatrixWorld(true);
       // Briefly show the test pattern before replacing it with the page texture.
       setTimeout(() => {
-        if (!screenMaterial || !screenTexture) return;
+        if (isHeroRemoved || !screenMaterial || !screenTexture) return;
 
         screenMaterial.map = screenTexture;
         screenMaterial.needsUpdate = true;
@@ -333,6 +450,8 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
     let scrollLocked = false;
     let scrollLockTimeout: ReturnType<typeof setTimeout>;
     let isTouching = false;
+    let isHeroRemoved = false;
+    let animationFrameId = 0;
     const REVEAL_THRESHOLD = 0.15;
     const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
 
@@ -383,6 +502,30 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
 
       hasRevealedPage = true;
       snapTarget = null;
+
+      if (mobileQuery.matches) {
+        unlockScroll();
+        isHeroRemoved = true;
+        cancelAnimationFrame(animationFrameId);
+        textureRefreshRequest++;
+        clearTimeout(textureRefreshTimeout);
+        observer.disconnect();
+        window.removeEventListener("resize", redrawCanvas);
+        introTexture?.dispose();
+        screenTexture?.dispose();
+        screenMaterial?.dispose();
+        background.geometry.dispose();
+        backgroundMaterial.dispose();
+        oldSchoolPass.dispose();
+        outputPass.dispose();
+        composer.dispose();
+        renderer.dispose();
+        revealTarget?.classList.add("is-visible");
+        scrollRegion.remove();
+        scrollContainer.scrollTo({ behavior: "auto", top: 0 });
+        return;
+      }
+
       scrollContainer.scrollTo({
         behavior: "auto",
         top: getHeroBottom(),
@@ -461,6 +604,8 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
     });
 
     scrollContainer.addEventListener("scroll", () => {
+      if (isHeroRemoved) return;
+
       isScrollingUp = scrollContainer.scrollTop < previousScrollTop;
       previousScrollTop = scrollContainer.scrollTop;
       updateCameraFromScroll();
@@ -525,12 +670,14 @@ const { ariaLabel = "Show content", revealTargetId } = Astro.props;
     const animationStart = performance.now();
 
     function animate() {
-      requestAnimationFrame(animate);
+      if (isHeroRemoved) return;
+
+      animationFrameId = requestAnimationFrame(animate);
       backgroundMaterial.uniforms.time.value =
         (performance.now() - animationStart) / 1000;
       cursorLight.position.lerp(cursorLightPosition, 0.08);
       oppositeCursorLight.position.lerp(oppositeCursorLightPosition, 0.08);
-      renderer.render(scene, camera);
+      composer.render();
     }
     animate();
   }

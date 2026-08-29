@@ -92,7 +92,7 @@ export default function PortfolioContent({
             id={exposeSectionIds ? "specialties" : undefined}
           >
             <div className="section-heading">
-              <p className="eyebrow">Areas of specialty</p>
+              <p className="eyebrow">Areas of specialties</p>
               <h2>Full stack engineering meets product judgment.</h2>
             </div>
 
@@ -308,12 +308,6 @@ export default function PortfolioContent({
                   Multiplayer online board game about abducting cows, based on
                   Very Special Games's Abducktion.
                 </p>
-              </article>
-              <article>
-                <h3>
-                  Trainster <span className="tag-coming-soon">Coming soon</span>
-                </h3>
-                <p>Mobile Flighty-style tracker for train travel</p>
               </article>
             </div>
           </section>

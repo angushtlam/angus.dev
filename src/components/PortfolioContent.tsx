@@ -44,6 +44,13 @@ export default function PortfolioContent({
               >
                 Substack ↗︎
               </a>
+              <a
+                target="_blank"
+                rel="noopener noreferrer"
+                href="https://x.com/angushtlam"
+              >
+                X ↗︎
+              </a>
             </div>
           </div>
         </aside>

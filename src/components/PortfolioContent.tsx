@@ -338,6 +338,13 @@ export default function PortfolioContent({
               >
                 Substack ↗︎
               </a>
+              <a
+                target="_blank"
+                rel="noopener noreferrer"
+                href="https://x.com/angushtlam"
+              >
+                X ↗︎
+              </a>
             </div>
             <div className="footer">
               <p>© 2017 - {currentYear} Angus Lam</p>

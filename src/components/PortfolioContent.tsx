@@ -100,7 +100,7 @@ export default function PortfolioContent({
           >
             <div className="section-heading">
               <p className="eyebrow">Areas of specialties</p>
-              <h2>Full stack engineering meets product judgment.</h2>
+              <h2>Full stack product builder</h2>
             </div>
 
             <article className="feature">
